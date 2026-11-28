@@ -10,6 +10,7 @@ export const sfx={
  meow(){const p=.9+Math.random()*.25;tone(520*p,760*p,.18,'sawtooth',.22,0,1300);tone(760*p,430*p,.42,'sawtooth',.2,.17,1100)},
  jump(){noise(.16,600,.18)},land(){noise(.1,180,.5)},swipe(){noise(.12,2200,.2)},splash(){noise(.4,900,.45)},crash(){noise(.35,3200,.6);noise(.25,700,.5)},
  scratch(){noise(.12,3500,.15)},lap(){noise(.05,1500,.2)},chirp(){tone(2600,3600,.09,'sine',.05);tone(3200,2400,.1,'sine',.05,.12)},squeak(){tone(1900,2600,.1,'triangle',.08)},
+ woof(){tone(300,150,.16,'sawtooth',.28,0,600);tone(260,130,.18,'sawtooth',.25,.2,550)},snore(){tone(90,60,.7,'sawtooth',.07,0,220)},beep(){tone(880,880,.09,'square',.05);tone(660,660,.1,'square',.05,.12)},
  catch(){[660,880,1320].forEach((f,i)=>tone(f,f,.14,'triangle',.12,i*.08))},goal(){[523,659,784,1047].forEach((f,i)=>tone(f,f,.22,'triangle',.12,i*.1))},
  purr(on){if(!ac)return;if(on&&!purrG&&audio.on){const o=ac.createOscillator(),l=ac.createOscillator(),lg=ac.createGain(),g=ac.createGain();o.type='triangle';o.frequency.value=48;l.frequency.value=24;lg.gain.value=.12;g.gain.value=.14;l.connect(lg).connect(g.gain);o.connect(g).connect(ac.destination);o.start();l.start();purrG={o,l,g}}
   else if(!on&&purrG){purrG.o.stop();purrG.l.stop();purrG.g.disconnect();purrG=null}}

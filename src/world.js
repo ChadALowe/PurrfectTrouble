@@ -24,7 +24,7 @@ for(let i=0;i<11;i++)for(let j=0;j<4;j++)flat(1.14,1.14,(i+j)%2?'#b9b2a6':'#aaa3
 for(let i=0;i<9;i++){const s=cyl(.42,.42,.03,'#aaa398',.5+Math.sin(i)*.7,.015,-3.4+i*1.25)}
 // ---------- fences (walk along the tops) ----------
 export const FENCE=1.7;
-function fence(x,z,len,alongX){
+export function fence(x,z,len,alongX){
  const w=alongX?len:.26,d=alongX?.26:len;
  solid(x,z,w,d,FENCE,0,'fence',{narrow:alongX?'x':'z'});
  box(alongX?len:.28,.07,alongX?.28:len,'#a97c4f',x,FENCE-.035,z);
@@ -94,7 +94,7 @@ bed(4,8.8,3,1.6);bed(-13.4,-7,1.6,3);bed(3,-1.6,3,1.2);bed(12.8,-1.8,2.2,1.4);
 export const bushes=[{x:-13.2,z:9.2,r:1},{x:2,z:3.6,r:.85},{x:13.4,z:-9.4,r:1.1},{x:5.3,z:-8.2,r:.8}];
 for(const b of bushes)for(let i=0;i<7;i++)leafy(b.x+rnd(-.6,.6)*b.r,rnd(.25,.7)*b.r,b.z+rnd(-.6,.6)*b.r,rnd(.4,.62)*b.r,i%2?'#44702f':'#548338');
 // neighbouring trees and rooftops beyond the fence
-for(let i=0;i<14;i++){const side=i%3,x=side===0?rnd(-22,22):(side===1?-1:1)*rnd(18,24),z=side===0?rnd(15,22):rnd(-10,14);cyl(.2,.3,2,'#6b4a30',x,1,z);leafy(x,3,z,rnd(1.2,2),'#4f7f33')}
+for(let i=0;i<14;i++){const side=i%3,x=side===0?rnd(-22,22):side===1?-rnd(18,24):rnd(32,38),z=side===0?rnd(15,22):rnd(-10,14);cyl(.2,.3,2,'#6b4a30',x,1,z);leafy(x,3,z,rnd(1.2,2),'#4f7f33')}
 // bird feeder and bird bath
 cyl(.09,.12,1.5,'#9a968d',3,.75,5.6);cyl(.55,.35,.18,'#b5b1a8',3,1.55,5.6);cyl(.45,.45,.02,'#6fb6c9',3,1.65,5.6);solid(3,5.6,.9,.9,1.65,1.45,'bird bath');
 // ---------- cat things ----------

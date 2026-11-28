@@ -5,6 +5,8 @@ import {clips} from './anim.js';
 import * as W from './world.js';
 import {sfx,audio,unlock} from './sound.js';
 import * as H from './house.js';
+import * as N from './nextdoor.js';
+import * as X from './extras.js';
 const {scene,solids,mesh,box,cyl,ball,rnd}=W;
 const {sin,cos,atan2,hypot,min,max,abs,PI}=Math;
 const clamp=(v,a,b)=>max(a,min(b,v)),$=id=>document.getElementById(id);
@@ -42,7 +44,7 @@ const you=()=>cats[me],pal=()=>cats[1-me];
 const anim=(n,speed,fade)=>play(you(),n,speed,fade);
 const C={area:'garden',p:new THREE.Vector3(0,0,-5),v:new THREE.Vector3(),yaw:0,ground:true,state:'move',t:0,sneak:false,on:null,leap:null,use:null,swipeT:0,wet:0,airT:0};
 const R=.2,STEP=.2,TALL=.55,GRAV=14;
-const YARD={x0:-W.BX-.05,x1:W.BX+.05,z0:-11.1+R,z1:W.BZ+.05};
+const YARD={x0:-W.BX-.05,x1:N.EAST+.05,z0:-11.1+R,z1:W.BZ+.05};
 const limits=()=>C.area==='house'?H.IN:YARD;
 const indoors=()=>C.area==='house';
 const fwd=()=>({x:sin(C.yaw),z:cos(C.yaw)});
@@ -72,6 +74,7 @@ function findLedge(){
    const a=abs(wrap(atan2(dx,dz)-C.yaw));if(a>.85)continue;
    if(abs(dh)<.2&&(support(C.p.x+dx*.5,C.p.z+dz*.5,C.p.y).h>b.top-.2))continue; // already walkable
    if(indoors()&&throughWall(C.p.x,C.p.z,tx,tz))continue;
+   if(!indoors()&&b.name!=='fence'&&(C.p.x-15)*(tx-15)<0&&max(C.p.y,b.top)<1.65)continue;
    // something else covering the landing spot?
    if(solids.some(o=>o!==b&&tx>o.x0&&tx<o.x1&&tz>o.z0&&tz<o.z1&&o.top>b.top+.05&&o.bot<b.top+.4))continue;
    const sc=a*1.5+abs(d-1.2)*.5-(dh>.2?.6:0);
@@ -93,7 +96,7 @@ function jump(){
  wake();if(C.state!=='move'||!C.ground)return;
  const toTree=atan2(W.TREE.x-C.p.x,W.TREE.z-C.p.z);
  if(nearTree()&&abs(wrap(toTree-C.yaw))<.9&&(C.p.y<.3)){startClimb();return}
- const l=findLedge();if(l){C.sneak=false;startLeap(l)}
+ const l=findLedge();if(l){C.sneak=false;startLeap(l);C.leap.on=l.b}
  else{const f=fwd(),sp=hypot(C.v.x,C.v.z);C.v.set(f.x*max(sp,1.6),5,f.z*max(sp,1.6));C.ground=false;C.sneak=false;sfx.jump()}
 }
 function startCurtain(){C.state='curtain';C.v.set(0,0,0);C.sneak=false;C.p.set(H.CURTAIN.x,max(C.p.y,.1),H.CURTAIN.z-.24);C.yaw=H.CURTAIN.yaw;goal('curtain');trouble(14,'Not the curtains!');sfx.scratch();toast('Push up to reach the curtain pole')}
@@ -108,7 +111,7 @@ function pounce(){
  C.sneak=false;startLeap(to,.42);if(tgt)C.leap.arc=max(.25,tgt.o.position.y-C.p.y);C.leap.pounce=true;C.leap.tgt=tgt;
 }
 function swipe(){wake();if(C.state!=='move'||!C.ground||C.swipeT>0)return;C.swipeT=.45;C.swiped=false;sfx.swipe()}
-function meow(){sfx.meow();bubble('Meow!');goal('meow');if(indoors())trouble(4);callPal();for(const c of critters)if(c.kind==='bird'&&dist(c)<5)scare(c)}
+function meow(){sfx.meow();bubble('Meow!');goal('meow');if(indoors())trouble(4);noisy(.7,C.p,7);callPal();for(const c of critters)if(c.kind==='bird'&&dist(c)<5)scare(c)}
 function toggleSneak(){wake();if(C.state==='move')C.sneak=!C.sneak}
 function sit(){if(C.state==='sit'){C.state='groom';C.t=0;return}if(C.state==='groom'||C.state==='sleep'){wake();return}if(C.state==='move'&&C.ground){C.state='sit';C.t=0;C.sneak=false;C.v.set(0,0,0)}}
 function wake(){if(['sit','groom','sleep','scratch','drink'].includes(C.state)){C.state='move';C.pair=C.helping=false;C.use=null;sfx.purr(false)}}
@@ -119,6 +122,7 @@ function context(){
  if(['sit','groom','sleep','scratch','drink'].includes(C.state))return ['Get up',wake];
  if(!C.ground)return null;
  const inside=houseContext();if(inside)return inside;
+ if(!indoors()&&!D.carrying&&toyBack<=0&&C.p.y<.35&&hypot(C.p.x-N.toy.position.x,C.p.z-N.toy.position.z)<.9)return ['Grab toy',grabToy];
  if(indoors())return null;
  if(nearTree()&&C.p.y<.3)return ['Climb tree',()=>{C.yaw=atan2(W.TREE.x-C.p.x,W.TREE.z-C.p.z);startClimb()}];
  if(near(W.POST,1))return ['Scratch',()=>{C.yaw=atan2(W.POST.x-C.p.x,W.POST.z-C.p.z);C.p.x=W.POST.x-sin(C.yaw)*.6;C.p.z=W.POST.z-cos(C.yaw)*.6;C.state='scratch';C.t=0}];
@@ -132,11 +136,25 @@ const goals=[
  ['mouse','Catch 3 mice',3],['fly','Catch 3 butterflies',3],['bird','Sneak up on a bird',1],['leaf','Catch 3 falling leaves',3],['fish','Scoop a fish from the pond',1],
  ['fence','Walk 12 m along the fences',12],['shed','Get onto the shed roof',1],['tree','Reach the top branch',1],['tree0','Climb the tree trunk',1],
  ['pot','Knock 4 pots off ledges',4],['sock','Pull down 3 socks',3],['yarn','Bat the yarn 5 times',5],['scratch','Use the scratching post',1],['drink','Have a drink',1],['nap','Nap in the sunny bed',1],['box','Sit in the cardboard box',1],['meow','Say meow',1],['boop','Boop noses with your friend',1],['groompal','Groom your friend',1],['chase','Win a game of chase',1],['naptogether','Nap together',1],['switch','Switch cats',1],
- ['flap','Go through the cat flap',1],['curtain','Climb the curtains',1],['fridge','Get on top of the fridge',1],['indoorknock','Knock 5 things over indoors',5],['roll','Unroll the toilet paper',1],['keyboard','Walk on the keyboard',1],['treats','Raid the treat cupboard',1],['mud','Leave muddy paw prints indoors',6],['warm','Nap somewhere warm indoors',1],['hide','Hide under the bed',1],['getaway','Fool the human',1]];
-const prog={};let doneCount=0;
-function goal(k,n=1){const g=goals.find(g=>g[0]===k);const old=prog[k]||0;if(old>=g[2])return;prog[k]=min(g[2],old+n);
+ ['flap','Go through the cat flap',1],['curtain','Climb the curtains',1],['fridge','Get on top of the fridge',1],['indoorknock','Knock 5 things over indoors',5],['roll','Unroll the toilet paper',1],['keyboard','Walk on the keyboard',1],['treats','Raid the treat cupboard',1],['mud','Leave muddy paw prints indoors',6],['warm','Nap somewhere warm indoors',1],['hide','Hide under the bed',1],['getaway','Fool the human',1],
+ ['nextdoor','Visit next door',1],['toy','Borrow the dog\'s toy and get home',1],['gnome','Topple 3 garden gnomes',3],['vac','Ride the robot vacuum',1]];
+const saved=X.load();
+const prog={};for(const [k,,n] of goals){const v=saved.prog?.[k];if(Number.isFinite(v)&&v>0)prog[k]=min(n,v)}
+let doneCount=goals.filter(g=>(prog[g[0]]||0)>=g[2]).length,dirty=false,silent=false;
+let daily=X.newDaily(saved.daily),dailyList=X.pickDaily(daily.date);
+function persist(){dirty=false;X.save({prog,daily,cat:me,sound:audio.on})}
+function countDaily(k,n){
+ const d=dailyList.find(d=>d[0]===k);if(!d)return;const old=daily.count[k]||0;if(old>=d[2])return;daily.count[k]=min(d[2],old+n);dirty=true;
+ if(daily.count[k]>=d[2]){sfx.goal();toast('Daily mischief: '+d[1]+' ✓');
+  if(dailyList.every(([k,,n])=>(daily.count[k]||0)>=n)&&daily.lastDone!==daily.date){daily.streak++;daily.lastDone=daily.date;toast(`All of today's mischief done! Streak: ${daily.streak}`)}persist()}
+ drawGoals()}
+function refreshDay(){if(X.dayString()===daily.date)return;daily=X.newDaily(daily);dailyList=X.pickDaily(daily.date);drawGoals();dirty=true}
+function goal(k,n=1){if(silent)return;countDaily(k,n);const g=goals.find(g=>g[0]===k);if(!g)return;const old=prog[k]||0;if(old>=g[2])return;prog[k]=min(g[2],old+n);dirty=true;
  if(prog[k]>=g[2]){doneCount++;sfx.goal();toast('✓ '+g[1]);if(doneCount===goals.length)toast('Top cat! Every goal done')}drawGoals()}
-function drawGoals(){$('goalBtn').textContent=`To-do ${doneCount}/${goals.length}`;$('goalList').innerHTML=goals.map(([k,t,n])=>{const p=prog[k]||0;return `<li class="${p>=n?'done':''}">${t}${n>1?` <b>${Math.floor(p)}/${n}</b>`:''}</li>`}).join('')}
+function drawGoals(){$('goalBtn').textContent=`To-do ${doneCount}/${goals.length}`;
+ $('dailyList').innerHTML=dailyList.map(([k,t,n])=>{const p=daily.count[k]||0;return `<li class="${p>=n?'done':''}">${t}${n>1?` <b>${Math.floor(p)}/${n}</b>`:''}</li>`}).join('');
+ $('streak').textContent=daily.streak?`Streak: ${daily.streak} day${daily.streak>1?'s':''}`:'Finish all three to start a streak';
+ $('goalList').innerHTML=goals.map(([k,t,n])=>{const p=prog[k]||0;return `<li class="${p>=n?'done':''}">${t}${n>1?` <b>${Math.floor(p)}/${n}</b>`:''}</li>`}).join('')}
 let toastT=0,bubT=0;
 function toast(s){$('toast').textContent=s;$('toast').style.opacity=1;toastT=2.8}
 function bubble(s){$('bubble').textContent=s;$('bubble').style.opacity=1;bubT=1.6}
@@ -221,6 +239,7 @@ const pots=[];
 for(const [x,y,z] of [[-9.6,1.38,-10.72],[-3.4,1.38,-10.72],[4.5,1.38,-10.72],[10.5,1.38,-10.72],[-2.5,1.05,-7.25],[3.2,.55,-3.8],[4.8,.55,-3.8],[9.8,2.59,-4.5],[-9.1,.62,10.1],[-14.6,1.25,-1.6],[1.35,2.9,-10.3],[11,1.7,11]]){
  const g=G();cyl(.14,.1,.23,'#c4673f',0,.115,0,g);cyl(.155,.155,.045,'#b45a35',0,.22,0,g);ball(.11,'#4f8a35',0,.3,0,g,8);ball(.05,['#e85d75','#f2c14e','#9b6bd3'][pots.length%3],.04,.4,.02,g,8);g.position.set(x,y,z);
  pots.push({g,home:new THREE.Vector3(x,y,z),v:null,broken:0})}
+for(const [x,y,z] of N.gnomeSpots){const g=N.gnome();g.position.set(x,y,z);pots.push({g,home:new THREE.Vector3(x,y,z),v:null,broken:0,kind:'gnome'})}
 const socks=[];
 for(let i=0;i<5;i++){const g=G(),col=['#d94f4f','#3f78c4','#f0efe8','#e0a82e','#59a36a'][i];box(.2,.55,.05,col,0,-.3,0,g);box(.28,.18,.055,col,.07,-.62,0,g);box(.06,.09,.09,'#c9a06c',0,0,0,g);g.position.set(5.7+i*.9,1.74,6.6);socks.push({g,down:0,vy:0})}
 const yarn=G();ball(.22,'#d8486b',0,0,0,yarn,16);for(let i=0;i<5;i++){const t=mesh(new THREE.TorusGeometry(.222,.014,6,28),'#ef7390',0,0,0,yarn);t.rotation.set(i*1.1,i*.7,i)}yarn.position.set(-1.5,.22,-4.8);
@@ -229,7 +248,7 @@ function hitProps(){
  const f=fwd(),hx=C.p.x+f.x*.5,hz=C.p.z+f.z*.5;
  if(indoors()){hitHouse(f,hx,hz);return}
  const hit=(p,r=.55)=>hypot(p.x-hx,p.z-hz)<r&&p.y>C.p.y-.4&&p.y<C.p.y+1.1;
- for(const p of pots)if(!p.v&&!p.broken&&hit(p.g.position)){p.v=new THREE.Vector3(f.x*2.4,1.8,f.z*2.4);goal('pot');bubble('Oops.')}
+ for(const p of pots)if(!p.v&&!p.broken&&hit(p.g.position)){p.v=new THREE.Vector3(f.x*2.4,1.8,f.z*2.4);goal(p.kind||'pot');bubble('Oops.')}
  for(const s of socks)if(!s.down&&hypot(s.g.position.x-hx,s.g.position.z-hz)<.7&&C.p.y<1.7){s.down=14;s.vy=0;goal('sock');puff(s.g.position,'#fff',6)}
  if(F.area===C.area&&hit(F.p,.75)&&F.state!=='trail')startle();
  if(hit(yarn.position,.65)){yv.set(f.x*6,2,f.z*6);goal('yarn')}
@@ -240,7 +259,7 @@ function hitProps(){
 function updateProps(dt){
  for(const p of pots){
   if(p.v){p.v.y-=GRAV*dt;const q=p.g.position;q.addScaledVector(p.v,dt);p.g.rotation.x+=dt*7;p.g.rotation.z+=dt*4;
-   const h=support(q.x,q.z,q.y+.05,0).h;if(q.y<=h&&p.v.y<0){q.y=h;p.v=null;p.broken=20;p.g.visible=false;sfx.crash();puff(q,'#c4673f',18);puff(q,'#5a3d29',8)}}
+   const h=support(q.x,q.z,q.y+.05,0).h;if(q.y<=h&&p.v.y<0){q.y=h;p.v=null;p.broken=20;p.g.visible=false;sfx.crash();noisy(.7,q,7);puff(q,'#c4673f',18);puff(q,'#5a3d29',8)}}
   else if(p.broken){p.broken-=dt;if(p.broken<=0&&C.p.distanceTo(p.home)>4){p.broken=0;p.g.visible=true;p.g.position.copy(p.home);p.g.rotation.set(0,0,0)}else p.broken=max(p.broken,.01)}
  }
  for(const s of socks)if(s.down){const q=s.g.position;if(q.y>.1){s.vy-=5*dt;q.y=max(.1,q.y+s.vy*dt);s.g.rotation.x=min(1.5,s.g.rotation.x+dt*3)}s.down-=dt;if(s.down<=0){s.down=0;q.y=1.74;s.g.rotation.x=0}}
@@ -293,7 +312,7 @@ function callPal(){if(F.state==='chase'||F.state==='trail'||F.mode!=='walk')retu
  if(palDist()<9&&F.p.y<.3&&C.p.y<.3){F.tx=C.p.x;F.tz=C.p.z;setF('come',6);setTimeout(()=>sfx.meow(),700)}else setTimeout(()=>sfx.meow(),900)}
 function switchCat(){
  if(!(C.ground&&['move','sit','groom','sleep','drink','scratch'].includes(C.state))||F.mode!=='walk'){bubble('Wait until both cats land');return}
- wake();sfx.purr(false);
+ wake();sfx.purr(false);if(D.carrying)dropToy();
  if(visit){bubble('Wait until the human has gone');return}
  const p=C.p.clone(),yaw=C.yaw,on=C.on,oldArea=C.area;
  setArea(F.area);F.area=oldArea;
@@ -392,7 +411,7 @@ function setArea(area){C.area=area;yard.visible=area==='garden';H.house.visible=
 let swing=0,muddy=0,printGap=0,meter=0,visit=null;
 const prints=[];
 function travel(to){
- if(C.area===to)return;wake();
+ if(C.area===to)return;wake();if(D.carrying)dropToy();
  const bring=F.area===C.area&&(F.follow||palDist()<3.5&&F.p.y<.4);
  setArea(to);const inHouse=to==='house';
  C.p.set(inHouse?H.DOOR.x:.6,0,inHouse?-51.2:-10);C.yaw=inHouse?PI:0;C.v.set(0,0,0);C.ground=true;C.on=null;C.leap=null;C.state='move';C.sneak=false;
@@ -478,6 +497,78 @@ function updateHouse(dt){
  $('meter').style.display=indoors()?'block':'none';$('meterFill').style.width=meter+'%';$('meter').classList.toggle('alarm',!!visit);
  $('meterText').textContent=visit?(visit.phase==='warn'?`HIDE! ${Math.ceil(visit.t)}`:visit.phase==='leave'?'Phew!':'Look innocent!'):'Trouble';
 }
+// ---------- next door: the sleepy dog ----------
+const D={p:new THREE.Vector3(N.KENNEL.x,0,N.KENNEL.z+1.65),yaw:-.5,state:'sleep',noise:0,t:0,snore:2,safe:0,carrying:false};
+function wakeDog(){if(D.state!=='sleep')return;D.state='stir';D.t=.9;D.noise=1;sfx.woof();toast('The dog woke up! Get up high or run home')}
+function noisy(n,at,range){if(!indoors()&&D.state==='sleep'&&hypot(at.x-D.p.x,at.z-D.p.z)<range){D.noise+=n;if(D.noise>=1)wakeDog()}}
+function dropToy(){D.carrying=false;N.toy.position.set(N.TOY.x,.09,N.TOY.z);N.toy.rotation.y=0}
+function grabToy(){D.carrying=true;sfx.squeak();noisy(.35,C.p,5);bubble('Mine now. Take it home!')}
+function moveDog(tx,tz,speed,dt){
+ const dx=tx-D.p.x,dz=tz-D.p.z,d=hypot(dx,dz);if(d<.12)return 0;
+ D.yaw+=clamp(wrap(atan2(dx,dz)-D.yaw),-dt*5,dt*5);const m=min(d,speed*dt);
+ let x=clamp(D.p.x+sin(D.yaw)*m,16,28.3),z=clamp(D.p.z+cos(D.yaw)*m,-10.2,10.2);
+ for(const b of solids){if(b.indoor||b.bot>.5||b.top<.2)continue;const cx=clamp(x,b.x0,b.x1),cz=clamp(z,b.z0,b.z1),q=hypot(x-cx,z-cz);if(q<.45&&q>1e-4){x=cx+(x-cx)/q*.45;z=cz+(z-cz)/q*.45}}
+ D.p.x=x;D.p.z=z;return m/dt}
+function updateDog(dt){
+ const d=hypot(C.p.x-D.p.x,C.p.z-D.p.z),nextDoor=C.p.x>15.15,low=C.p.y<.75;
+ if(nextDoor){goal('nextdoor')}
+ let sp=0;
+ if(D.state==='sleep'){
+  // quiet paws don't disturb him; running close by does
+  const v=hypot(C.v.x,C.v.z),radius=v>3?5.2:v>.25?(C.sneak?1:3):(C.sneak?.7:1.7);
+  if(nextDoor&&low&&C.state!=='leap'&&d<radius)D.noise+=dt*(v>3?1.6:v>.25&&!C.sneak?.75:.3)*(1.2-d/radius*.5);else D.noise=max(0,D.noise-dt*.3);
+  if(D.noise>=1)wakeDog();
+  D.snore-=dt;if(D.snore<0){D.snore=3;if(d<9)sfx.snore()}
+ }else if(D.state==='stir'){D.t-=dt;if(D.t<=0){D.state='chase';D.t=14;D.safe=0}}
+ else if(D.state==='chase'){
+  D.t-=dt;const reachable=nextDoor&&low;
+  D.safe=reachable?0:D.safe+dt;
+  if(reachable)sp=moveDog(C.p.x,C.p.z,3.3,dt);else if(nextDoor)sp=moveDog(C.p.x,C.p.z,d>1.5?2.5:0,dt);
+  if(Math.random()<dt*1.3)sfx.woof();
+  if(reachable&&d<.85&&['move','sit','groom','sleep'].includes(C.state)){
+   // no harm done: one big lick and the cat scrambles onto the fence
+   sfx.splash();sfx.meow();puff(C.p,'#bfe9f5',18,3);dropToy();wake();C.state='move';C.sneak=false;startLeap({x:15,y:1.7,z:clamp(C.p.z,-9,9)},.8);C.leap.arc=2;toast('SLURP! A big soggy lick');D.state='return';D.noise=0}
+  else if(D.safe>3.5||D.t<=0)D.state='return';
+ }else{
+  sp=moveDog(N.KENNEL.x,N.KENNEL.z+1.65,1.6,dt);
+  if(hypot(D.p.x-N.KENNEL.x,D.p.z-N.KENNEL.z-1.65)<.2){D.state='sleep';D.noise=0;D.yaw=-.5}
+ }
+ const asleep=D.state==='sleep';
+ N.dog.position.copy(D.p);N.dog.rotation.y+=wrap(D.yaw-N.dog.rotation.y)*min(1,dt*10);
+ N.dogBody.position.y+=((asleep?-.42:0)-N.dogBody.position.y)*min(1,dt*6);
+ N.dogBody.scale.y=asleep?1+sin(time*2.2)*.025:1;
+ N.dogHead.position.y=asleep?.78:1.08;N.dogHead.rotation.x=asleep?.25:D.state==='stir'?-.25:0;
+ N.dogEyes.forEach(e=>e.scale.y=asleep?.15:1);
+ N.dogLegs.forEach((l,i)=>l.rotation.x=asleep?(i<2?-1.45:1.45):sp>.2?sin(time*(sp>2?15:9)+(i===1||i===2?PI:0))*.6:0);
+ N.dogTail.rotation.y=asleep?0:sin(time*12)*.6;
+ // he is solid, so cats go around him
+ if(C.p.y<1.1&&d<.7&&d>.01&&C.state==='move'){C.p.x+=(C.p.x-D.p.x)/d*(.7-d);C.p.z+=(C.p.z-D.p.z)/d*(.7-d)}
+ if(D.carrying){
+  const f=fwd();N.toy.position.set(C.p.x+f.x*.5,C.p.y+(C.sneak?.38:.55),C.p.z+f.z*.5);N.toy.rotation.y=C.yaw;
+  if(C.p.x<14.7&&C.ground){D.carrying=false;N.toy.position.set(14,.09,C.p.z);goal('toy');sfx.catch();bubble('Toy borrowed. It will find its way home.');toyBack=12}
+ }else if(toyBack>0&&(toyBack-=dt)<=0)dropToy();
+ $('dogMeter').style.display=nextDoor?'block':'none';
+ $('dogFill').style.width=(asleep?min(1,D.noise):1)*100+'%';$('dogText').textContent=asleep?(D.noise>.5?'Dog is stirring…':'Dog asleep'):D.state==='return'?'Dog going to bed':'Dog awake!';
+}
+let toyBack=0;
+// ---------- the robot vacuum ----------
+const VAC={x:-3.4,z:-57.8,yaw:2.2,ride:0,beep:3,turn:0};
+const vacMesh=new THREE.Group();H.house.add(vacMesh);
+{const part=(g,c,y,o={})=>{const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:c,roughness:.5,...o}));m.position.y=y;m.castShadow=m.receiveShadow=true;vacMesh.add(m);return m};
+ part(new THREE.CylinderGeometry(.55,.58,.2,28),'#35383f',.14);part(new THREE.CylinderGeometry(.46,.46,.04,28),'#c9ced6',.26);part(new THREE.SphereGeometry(.07,10,8),'#4cff88',.29,{emissive:'#2cd566'}).position.z=.34}
+const vacSolid=W.solid(VAC.x,VAC.z,.86,.86,.29,0,'vacuum',{indoor:true});
+const placeVac=()=>{Object.assign(vacSolid,{x0:VAC.x-.43,x1:VAC.x+.43,z0:VAC.z-.43,z1:VAC.z+.43});vacMesh.position.set(VAC.x,0,VAC.z);vacMesh.rotation.y=VAC.yaw};
+const vacBlocked=(x,z)=>x<H.IN.x0+.55||x>H.IN.x1-.55||z<H.IN.z0+.55||z>H.IN.z1-.55||solids.some(b=>b.indoor&&b!==vacSolid&&b.bot<.28&&b.top>.03&&x>b.x0-.5&&x<b.x1+.5&&z>b.z0-.5&&z<b.z1+.5);
+function updateVac(dt){
+ const riding=C.ground&&C.on===vacSolid&&C.state!=='leap';
+ const nx=VAC.x+sin(VAC.yaw)*.75*dt,nz=VAC.z+cos(VAC.yaw)*.75*dt;
+ const catAhead=!riding&&C.p.y<.28&&hypot(C.p.x-nx,C.p.z-nz)<.72,friendAhead=F.area==='house'&&F.p.y<.28&&hypot(F.p.x-nx,F.p.z-nz)<.72;
+ if(vacBlocked(nx,nz)||catAhead||friendAhead){VAC.yaw+=(VAC.turn||(VAC.turn=Math.random()<.5?-1:1))*dt*2.6;if(catAhead&&VAC.beep<0){sfx.beep();VAC.beep=2}}
+ else{VAC.turn=0;const dx=nx-VAC.x,dz=nz-VAC.z;VAC.x=nx;VAC.z=nz;if(riding){C.p.x+=dx;C.p.z+=dz;you().g.position.copy(C.p)}}
+ placeVac();VAC.beep-=dt;
+ if(riding){VAC.ride+=dt;if(VAC.ride>4){goal('vac');goal('vacride');VAC.ride=-1e9;bubble('Royal transport')}}else VAC.ride=0;
+}
+placeVac();
 // ---------- input ----------
 const keys={},stick={x:0,y:0,run:false};
 const actions={jump,pounce,swipe,sneak:toggleSneak,sit,meow,use:()=>context()?.[1](),swap:switchCat};
@@ -502,11 +593,16 @@ cv.addEventListener('pointermove',e=>{const o=pts.get(e.pointerId);if(!o)return;
  pts.set(e.pointerId,n);view.hold=2});
 for(const ev of ['pointerup','pointercancel'])cv.addEventListener(ev,e=>pts.delete(e.pointerId));
 cv.addEventListener('wheel',e=>{view.dist=clamp(view.dist+e.deltaY*.005,2.4,9)},{passive:true});
+audio.on=saved.sound!==false;$('soundBtn').textContent=audio.on?'Sound on':'Sound off';
+addEventListener('pagehide',()=>persist());document.addEventListener('visibilitychange',()=>{if(document.hidden)persist();else refreshDay()});
+// two taps to reset, so progress isn't lost by accident
+let armed=0;$('resetBtn').onclick=()=>{if(Date.now()-armed>4000){armed=Date.now();$('resetBtn').textContent='Tap again to erase progress';setTimeout(()=>$('resetBtn').textContent='Reset progress',4000);return}
+ for(const k in prog)delete prog[k];doneCount=0;daily=X.newDaily(null);X.wipe();drawGoals();$('resetBtn').textContent='Progress erased'};
 $('goalBtn').onclick=()=>$('goals').classList.toggle('open');
-$('soundBtn').onclick=()=>{audio.on=!audio.on;if(!audio.on)sfx.purr(false);$('soundBtn').textContent=audio.on?'Sound on':'Sound off'};
+$('soundBtn').onclick=()=>{audio.on=!audio.on;dirty=true;if(!audio.on)sfx.purr(false);$('soundBtn').textContent=audio.on?'Sound on':'Sound off'};
 $('helpBtn').onclick=()=>{$('start').style.display='flex';$('pick').style.display='none';$('play').style.display='block';$('play').textContent='Keep playing'};
 $('play').onclick=()=>{if(touchDevice.matches)goFull();unlock();started=true;$('start').style.display='none'};
-for(const b of document.querySelectorAll('[data-pick]'))b.onclick=()=>{if(touchDevice.matches)goFull();const want=+b.dataset.pick;if(want!==me){switchCat();delete prog.switch;doneCount=goals.filter(g=>(prog[g[0]]||0)>=g[2]).length;drawGoals();$('toast').style.opacity=0}lastBar='';unlock();started=true;$('start').style.display='none'};
+for(const b of document.querySelectorAll('[data-pick]'))b.onclick=()=>{if(touchDevice.matches)goFull();const want=+b.dataset.pick;if(want!==me){silent=true;switchCat();silent=false;$('toast').style.opacity=0}persist();lastBar='';unlock();started=true;$('start').style.display='none'};
 let started=false;
 // ---------- cat update ----------
 function input(){
@@ -529,6 +625,7 @@ function updateCat(dt){
   if(C.state==='scratch'&&C.t>2.5)goal('scratch');if(C.state==='drink'&&C.t>2)goal('drink');if(C.state==='sleep'&&C.t>4)goal('nap');
  }else if(C.state==='leap'){
   const l=C.leap;l.t+=dt/l.dur;const k=min(1,l.t);
+  if(l.on===vacSolid){l.to.x=VAC.x;l.to.z=VAC.z}
   if(l.tgt&&l.tgt.gone<=0&&k<.8){const q=l.tgt.o.position,dx=q.x-l.to.x,dz=q.z-l.to.z,d=hypot(dx,dz),m=min(1,3.2*dt/(d||1));l.to.x+=dx*m;l.to.z+=dz*m;C.yaw=atan2(l.to.x-l.from.x,l.to.z-l.from.z)}
   C.p.lerpVectors(l.from,l.to,k);{const L=limits();C.p.x=clamp(C.p.x,L.x0,L.x1);C.p.z=clamp(C.p.z,L.z0,L.z1)}C.p.y+=4*l.arc*k*(1-k);
   anim(k<.6?'Jump':'Fall',1,.12);C.v.set(0,0,0);
@@ -612,9 +709,10 @@ function updateCam(dt){
  for(const m of W.canopy){const hide=m.position.distanceTo(cam.position)<3.6||C.p.y>3&&m.position.distanceTo(C.p)<3.2;m.visible=!hide}
  W.sun.position.set(C.p.x+(indoors()?2:5),C.p.y+11,C.p.z+(indoors()?2:6));W.sun.target.position.copy(C.p);
 }
-let time=0,lastUse='';
+let time=0,lastUse='',saveT=3;
 function step(dt){
- time+=dt;updateCat(dt);updatePal(dt);updateBar();if(!indoors()){updateCritters(dt);updateProps(dt);updateSprinkler(dt)}updateHouse(dt);updateCam(dt);
+ time+=dt;updateCat(dt);updatePal(dt);updateBar();if(!indoors()){updateCritters(dt);updateProps(dt);updateSprinkler(dt);updateDog(dt)}else{updateVac(dt);$('dogMeter').style.display='none'}
+ if((saveT-=dt)<=0){saveT=3;refreshDay();if(dirty)persist()}updateHouse(dt);updateCam(dt);
  for(let i=bits.length-1;i>=0;i--){const b=bits[i];b.life-=dt;b.v.y-=6*dt;b.m.position.addScaledVector(b.v,dt);b.m.rotation.x+=dt*8;if(b.life<0){scene.remove(b.m);b.m.geometry.dispose();b.m.material.dispose();bits.splice(i,1)}}
  const l=C.state==='move'&&C.ground?findLedge():null;ring.visible=!!l&&(l.y>C.p.y+.2||C.p.y>.4);if(ring.visible){ring.position.set(l.x,l.y+.04,l.z);ring.scale.setScalar(1+sin(time*5)*.08)}
  const ctx=context(),label=ctx?ctx[0]:'';if(label!==lastUse){lastUse=label;$('use').textContent=label;$('use').style.display=label?'block':'none'}
@@ -626,5 +724,6 @@ drawGoals();for(const [a,o] of [[you(),C],[pal(),F]]){a.g.position.copy(o.p);a.g
 const clock=new THREE.Clock();
 let auto=true;
 ren.setAnimationLoop(()=>{const dt=min(clock.getDelta(),.05);if(auto){if(needsRotate()){}else if(started&&$('start').style.display==='none')step(dt);else{for(const a of cats)a.mixer.update(dt);updateCam(dt)}}ren.render(scene,cam)});
-$('play').style.display='none';$('pick').style.display='flex';$('loading').style.display='none';
-window.game={H,house:{items,prints,get trouble(){return meter},set trouble(v){meter=v},get visit(){return visit},get muddy(){return muddy},set muddy(v){muddy=v},travel},F,friend,cats,who:()=>me,C,view,keys,stick,actions,step,critters,pots,socks,yarn,prog,solids,findLedge,spawn,start(){document.querySelector('[data-pick="0"]').click()},manual(){auto=false},render(){ren.render(scene,cam)},info:()=>ren.info.render};
+$('play').style.display='none';$('pick').style.display='flex';
+if(Object.keys(prog).length){const b=document.querySelector(`[data-pick="${saved.cat===1?1:0}"]`);b.textContent+=' (last time)'}$('loading').style.display='none';
+window.game={H,N,D,VAC,vacSolid,persist,get daily(){return daily},get dailyList(){return dailyList},goal,house:{items,prints,get trouble(){return meter},set trouble(v){meter=v},get visit(){return visit},get muddy(){return muddy},set muddy(v){muddy=v},travel},F,friend,cats,who:()=>me,C,view,keys,stick,actions,step,critters,pots,socks,yarn,prog,solids,findLedge,spawn,start(){document.querySelector('[data-pick="0"]').click()},manual(){auto=false},render(){ren.render(scene,cam)},info:()=>ren.info.render};
