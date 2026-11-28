@@ -1,6 +1,6 @@
 # Purrfect Trouble 🐾
 
-A free-roam 3D cat game for the browser. Play as Calico or Tux in a garden: climb, walk the fences, hunt, make mischief and spend time with your friend.
+A free-roam 3D cat game for the browser. Go through the cat flap into a four-room house, where too much mischief brings the human. Play as Calico or Tux in a garden: climb, walk the fences, hunt, make mischief and spend time with your friend.
 
 ## Play
 Open `index.html` in a modern browser. The game is a single self-contained file.
@@ -25,6 +25,7 @@ npm run build
 |---|---|
 | `game.js` | Movement, climbing, creatures, goals, companion cat, controls |
 | `world.js` | The garden and its collision boxes |
+| `house.js` | The rooms indoors, furniture and the human |
 | `anim.js` | Cat animations used in the game |
 | `catmodel.js`, `tuxmodel.js` | The two in-game cat models |
 | `sound.js` | Synthesised sound effects |

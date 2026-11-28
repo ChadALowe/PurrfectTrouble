@@ -40,7 +40,8 @@ box(31,.35,2.8,'#4d4a52',0,5.35,-12);
 for(const x of [-9,-4,5,10]){box(1.9,1.3,.08,'#f2efe8',x,2.05,-10.98);box(1.7,1.1,.1,'#6f95ad',x,2.05,-10.97);box(.07,1.1,.12,'#f2efe8',x,2.05,-10.96);
  block(x,-10.78,2.1,.46,1.38,'#e6e0d4','window sill',1.26)}
 box(1.5,2.4,.12,'#2f5d62',.6,1.2,-10.97);ball(.07,'#e0b84a',1.1,1.2,-10.87);
-box(.55,.5,.13,'#222',.6,.28,-10.96);box(.45,.4,.14,'#c8c8c8',.6,.28,-10.955);
+box(.62,.62,.13,'#222',.6,.32,-10.96);
+export const flapOut=new THREE.Group();flapOut.position.set(.6,.57,-10.87);scene.add(flapOut);box(.5,.48,.03,'#cfd8dc',0,-.24,0,flapOut);
 block(.6,-10.45,3.5,1.1,2.9,'#4d4a52','porch roof',2.72);
 // ---------- patio furniture ----------
 function table(x,z){block(x,z,2,1.3,1.05,'#c9a06c','table',.95);for(const a of [-.85,.85])for(const b of [-.52,.52])box(.1,.95,.1,'#8d6440',x+a,.475,z+b)}

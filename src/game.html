@@ -51,9 +51,12 @@ button[aria-pressed=true]{background:#231a14!important;color:#fff}
  #card{max-width:640px;max-height:100%;font-size:12.5px;line-height:1.35;padding:12px 16px}#card h1{font-size:20px}#card p{margin:4px 0}
  #pick button,#play{padding:10px 4px}#start{padding:8px}
 }
+#meter{position:fixed;top:calc(52px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));width:128px;height:22px;border-radius:12px;background:#fffd;overflow:hidden;display:none;pointer-events:none}
+#meter i{position:absolute;left:0;top:0;bottom:0;width:0;background:#ff9f5a}#meter b{position:relative;display:block;text-align:center;line-height:22px;font-size:13px}
+#meter.alarm{animation:alarm .5s infinite alternate}#meter.alarm i{background:#ff5252}@keyframes alarm{to{transform:scale(1.12)}}
 </style></head><body><canvas id="c"></canvas>
 <div id="top"><button id="goalBtn">To-do</button><button id="soundBtn">Sound on</button><button id="helpBtn">Help</button><button id="fullBtn">Full screen</button><button id="switchBtn" data-act="swap">Switch cat</button></div>
-<div id="goals"><ul id="goalList"></ul></div><div id="toast"></div><div id="bubble"></div><div id="status"></div>
+<div id="goals"><ul id="goalList"></ul></div><div id="toast"></div><div id="bubble"></div><div id="status"></div><div id="meter"><i id="meterFill"></i><b id="meterText">Trouble</b></div>
 <div id="pad"><div id="knob"></div></div><button id="use" data-act="use"></button>
 <div id="friend"><span id="friendName"></span><button data-friend="boop">Boop</button><button data-friend="groom">Groom</button><button data-friend="chase" id="chaseBtn">Chase</button><button data-friend="follow" id="followBtn">Follow me</button><button data-friend="nap">Nap together</button></div>
 <div id="acts"><button data-act="meow">Meow</button><button data-act="sit">Sit / Groom</button><button data-act="sneak" id="sneakBtn">Sneak</button><button data-act="swipe">Swipe</button><button data-act="pounce">Pounce</button><button data-act="jump">Jump</button></div>
@@ -63,6 +66,7 @@ button[aria-pressed=true]{background:#231a14!important;color:#fff}
 <p><b>Tree:</b> press Climb tree, then push up. Your cat steps onto branches. Push on along the branch.</p>
 <p><b>Hunt:</b> Sneak close, then Pounce. Jump for leaves and butterflies. Swipe pots, socks, yarn and fish. Sneaking also stops you walking off edges.</p>
 <p><b>Keyboard:</b> WASD move, Shift run, Space jump, F pounce, E swipe, C sneak, Z sit, Q meow, R action, J/L camera.</p>
+<p><b>House:</b> use the cat flap on the back door. Mischief fills the Trouble meter. When it is full, hide under the bed or sofa or in the basket, or sit and look innocent.</p>
 <p><b>Friends:</b> walk up to the other cat to boop, groom, chase, nap or ask them to follow. Meow to call them over. Switch cats any time you are both on a surface.</p>
 <p id="loading"><b>Building the garden…</b></p><div id="pick"><button data-pick="0">Play as Calico</button><button data-pick="1">Play as Tux</button></div><button id="play">Keep playing</button></div></div>
 <div id="rotate"><i></i><b>Turn your phone sideways to play</b><span>If nothing happens, switch on auto-rotate.</span></div>
