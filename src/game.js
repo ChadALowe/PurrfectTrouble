@@ -14,6 +14,21 @@ ren.setPixelRatio(min(devicePixelRatio,1.5));ren.shadowMap.enabled=true;ren.shad
 const cam=new THREE.PerspectiveCamera(55,1,.1,120);
 function size(){ren.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<1?68:52;cam.updateProjectionMatrix()}
 addEventListener('resize',size);size();
+window.visualViewport?.addEventListener('resize',size);
+// ---------- full screen and landscape ----------
+const touchDevice=matchMedia('(pointer: coarse)'),portrait=matchMedia('(orientation: portrait)');
+const needsRotate=()=>touchDevice.matches&&portrait.matches;
+const docEl=document.documentElement,fullEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
+const canFull=!!(docEl.requestFullscreen||docEl.webkitRequestFullscreen);
+// browsers only allow these straight after a tap; any that refuse are ignored
+async function goFull(){
+ try{if(!fullEl())await (docEl.requestFullscreen?docEl.requestFullscreen({navigationUI:'hide'}):docEl.webkitRequestFullscreen())}catch{}
+ if(touchDevice.matches)try{await screen.orientation.lock('landscape')}catch{}
+}
+function fullLabel(){$('fullBtn').textContent=fullEl()?'Exit full':'Full screen';size()}
+if(!canFull)$('fullBtn').style.display='none';
+for(const ev of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(ev,fullLabel);
+$('fullBtn').onclick=()=>{if(fullEl())(document.exitFullscreen||document.webkitExitFullscreen).call(document);else goFull()};
 // ---------- cat ----------
 function makeAvatar(name,root,body,scale){
  const g=new THREE.Group(),tilt=new THREE.Group();root.scale.setScalar(scale);tilt.add(root);g.add(tilt);scene.add(g);body.castShadow=true;
@@ -379,8 +394,8 @@ cv.addEventListener('wheel',e=>{view.dist=clamp(view.dist+e.deltaY*.005,2.4,9)},
 $('goalBtn').onclick=()=>$('goals').classList.toggle('open');
 $('soundBtn').onclick=()=>{audio.on=!audio.on;if(!audio.on)sfx.purr(false);$('soundBtn').textContent=audio.on?'Sound on':'Sound off'};
 $('helpBtn').onclick=()=>{$('start').style.display='flex';$('pick').style.display='none';$('play').style.display='block';$('play').textContent='Keep playing'};
-$('play').onclick=()=>{unlock();started=true;$('start').style.display='none'};
-for(const b of document.querySelectorAll('[data-pick]'))b.onclick=()=>{const want=+b.dataset.pick;if(want!==me){switchCat();delete prog.switch;doneCount=goals.filter(g=>(prog[g[0]]||0)>=g[2]).length;drawGoals();$('toast').style.opacity=0}lastBar='';unlock();started=true;$('start').style.display='none'};
+$('play').onclick=()=>{if(touchDevice.matches)goFull();unlock();started=true;$('start').style.display='none'};
+for(const b of document.querySelectorAll('[data-pick]'))b.onclick=()=>{if(touchDevice.matches)goFull();const want=+b.dataset.pick;if(want!==me){switchCat();delete prog.switch;doneCount=goals.filter(g=>(prog[g[0]]||0)>=g[2]).length;drawGoals();$('toast').style.opacity=0}lastBar='';unlock();started=true;$('start').style.display='none'};
 let started=false;
 // ---------- cat update ----------
 function input(){
@@ -493,6 +508,6 @@ function step(dt){
 drawGoals();for(const [a,o] of [[you(),C],[pal(),F]]){a.g.position.copy(o.p);a.g.rotation.y=o.yaw}cam.position.set(0,2.4,-9.6);
 const clock=new THREE.Clock();
 let auto=true;
-ren.setAnimationLoop(()=>{const dt=min(clock.getDelta(),.05);if(auto){if(started&&$('start').style.display==='none')step(dt);else{for(const a of cats)a.mixer.update(dt);updateCam(dt)}}ren.render(scene,cam)});
+ren.setAnimationLoop(()=>{const dt=min(clock.getDelta(),.05);if(auto){if(needsRotate()){}else if(started&&$('start').style.display==='none')step(dt);else{for(const a of cats)a.mixer.update(dt);updateCam(dt)}}ren.render(scene,cam)});
 $('play').style.display='none';$('pick').style.display='flex';$('loading').style.display='none';
 window.game={F,friend,cats,who:()=>me,C,view,keys,stick,actions,step,critters,pots,socks,yarn,prog,solids,findLedge,spawn,start(){document.querySelector('[data-pick="0"]').click()},manual(){auto=false},render(){ren.render(scene,cam)},info:()=>ren.info.render};

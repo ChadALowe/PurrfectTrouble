@@ -3,7 +3,9 @@
 A free-roam 3D cat game for the browser. Play as Calico or Tux in a garden: climb, walk the fences, hunt, make mischief and spend time with your friend.
 
 ## Play
-Open `index.html` in a modern browser. It is a single self-contained file.
+Open `index.html` in a modern browser. The game is a single self-contained file.
+
+**On phones** it plays in landscape. Tapping a "Play as" button asks for full screen and a landscape lock where the browser allows it; otherwise turn the phone sideways. If your browser has no full screen option (common on iPhone), host the game on the web, then use Share → Add to Home Screen and open it from that icon.
 
 **Touch:** left stick to move (drag past the ring to run), drag the screen to look around, buttons for actions.
 
